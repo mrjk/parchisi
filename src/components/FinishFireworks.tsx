@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
-import { COLORS, PLAYER_COLORS, type PlayerColor } from '../game/constants'
+import { PLAYER_COLORS, type PlayerColor } from '../game/constants'
+import type { BoardPalette } from '../game/themes'
+import { useBoardPalette } from './themeContext'
 import { playSound } from '../game/sounds'
 
 /** Delay between successive shots (multi-shot only). */
@@ -14,9 +16,9 @@ const OFFSET_MAX_PCT = 22
 /** Extra accents mixed into every burst (plus all seat colors). */
 const ACCENT_COLORS = ['#fff7e8', '#ffd36b', '#ff8a5c', '#c4f0ff'] as const
 
-function sparkPalette(primary: PlayerColor): string[] {
-  const seats = PLAYER_COLORS.map((c) => COLORS[c])
-  return [COLORS[primary], ...seats.filter((c) => c !== COLORS[primary]), ...ACCENT_COLORS]
+function sparkPalette(primary: PlayerColor, colors: BoardPalette): string[] {
+  const seats = PLAYER_COLORS.map((c) => colors[c])
+  return [colors[primary], ...seats.filter((c) => c !== colors[primary]), ...ACCENT_COLORS]
 }
 
 function randomAroundCenter(): { leftPct: number; topPct: number } {
@@ -82,8 +84,9 @@ export default function FinishFireworks({
     }
   }, [shots, shotCount])
 
-  const fill = COLORS[color]
-  const palette = sparkPalette(color)
+  const colors = useBoardPalette()
+  const fill = colors[color]
+  const palette = sparkPalette(color, colors)
 
   return (
     <div className="finish-fireworks" aria-hidden="true">

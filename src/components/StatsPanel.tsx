@@ -14,8 +14,10 @@ import {
   PLAYER_PROGRESS_MAX,
   playerProgressPercent,
   rankPlayersByProgress,
+  type DiceValueMode,
   type MatchStats,
 } from '../game/matchStats'
+import DiceValueChart from './DiceValueChart'
 import type { GameState } from '../game/types'
 import DialogWindow from './DialogWindow'
 
@@ -23,6 +25,8 @@ type Props = {
   game: GameState
   matchStats: MatchStats
   seatColors: Record<HomeSeat, PlayerColor>
+  /** Display name per color (follows custom player colors). */
+  colorNames?: Partial<Record<PlayerColor, string>>
   onClose: () => void
 }
 
@@ -160,9 +164,11 @@ export default function StatsPanel({
   game,
   matchStats,
   seatColors,
+  colorNames,
   onClose,
 }: Props) {
   const [now, setNow] = useState(() => Date.now())
+  const [valueMode, setValueMode] = useState<DiceValueMode>('playable')
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(id)
@@ -253,6 +259,31 @@ export default function StatsPanel({
           </div>
         </section>
 
+        <div
+          className="stats-values-toggle"
+          role="radiogroup"
+          aria-label="Dice value chart mode"
+        >
+          <span className="stats-values-toggle-label">Values chart:</span>
+          {(
+            [
+              ['playable', 'Die or sum'],
+              ['sum', 'Sum only'],
+            ] as const
+          ).map(([mode, text]) => (
+            <button
+              key={mode}
+              type="button"
+              role="radio"
+              aria-checked={valueMode === mode}
+              className={`stats-values-toggle-btn${valueMode === mode ? ' is-active' : ''}`}
+              onClick={() => setValueMode(mode)}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+
         <div className="stats-players">
           {game.seats.map((seat, playerIndex) => {
             const color = seatColors[seat]
@@ -275,7 +306,7 @@ export default function StatsPanel({
               <section
                 key={seat}
                 className="stats-player"
-                aria-label={`Player ${playerIndex + 1} ${color}`}
+                aria-label={`Player ${playerIndex + 1} ${colorNames?.[color] ?? color}`}
               >
                 <header className="stats-player-header">
                   <span className={`win-swatch win-swatch--${color}`} />
@@ -390,6 +421,31 @@ export default function StatsPanel({
                       )
                     })}
                   </div>
+                  <div className="stats-dice-header stats-values-header">
+                    <span>
+                      {valueMode === 'playable' ? 'Playable values' : 'Dice sums'}
+                    </span>
+                    <InfoPopover title="How the values chart works">
+                      {valueMode === 'playable'
+                        ? 'Bars: share of your rolls where each value was available, using one die or the sum of both (5 = a 5, 1+4 or 2+3). A roll counts once per value, so bars do not add up to 100%. Curve: fair-dice probability (e.g. 5 is available in 15/36 ≈ 42% of rolls; 7-12 only via the sum).'
+                        : 'Bars: share of your rolls by total of both dice (2-12). Curve: fair-dice probability, peaking at 7 (6/36 ≈ 17%).'}
+                    </InfoPopover>
+                  </div>
+                  <p className="stats-dice-legend">
+                    <span className="stats-dice-legend-item">
+                      <span className="stats-dice-legend-swatch" />
+                      Your rolls
+                    </span>
+                    <span className="stats-dice-legend-item">
+                      <span className="stats-dice-legend-swatch stats-dice-legend-swatch--curve" />
+                      Fair-dice probability
+                    </span>
+                  </p>
+                  <DiceValueChart
+                    player={player}
+                    mode={valueMode}
+                    label={`Player ${playerIndex + 1}`}
+                  />
                   <p className="stats-dice-summary">
                     {fairnessLabelText(fair.label)}
                     {player.rolls > 0

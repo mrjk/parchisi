@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from 'react'
 import type { PlayerColor } from '../game/constants'
 import type { HomeSeat } from '../game/homeSeats'
 import {
@@ -8,6 +14,9 @@ import {
   MAX_CONSECUTIVE_DOUBLES,
 } from '../game/rules'
 import DieFace from './DieFace'
+import PieceIconShape from './PieceIconShape'
+import type { DiceColors, PieceIcon, PlayerStyle } from '../game/playerStyles'
+import PlayerStylePanel from './PlayerStylePanel'
 
 type BonusTone = 'plus10' | 'plus20'
 type DoublesTone = 'green' | 'orange' | 'red'
@@ -50,6 +59,21 @@ type Props = {
   doublesBadgeFlashId?: number
   /** Bump when this seat should take keyboard focus to roll. */
   rollFocusToken?: number
+  /** Player's piece icon, also shown on the avatar. */
+  icon?: PieceIcon
+  /** Player's dice look (face gradient + pips). */
+  diceColors?: DiceColors
+  /**
+   * Per-player look editing (avatar button → non-modal panel). Omit to make
+   * the avatar plain (e.g. previews).
+   */
+  styleEdit?: {
+    style: PlayerStyle
+    themeColor: string
+    colorName: string
+    otherColors: readonly string[]
+    onChange: (next: PlayerStyle) => void
+  }
   onRoll: () => void
 }
 
@@ -118,8 +142,12 @@ export default function PlayerDice({
   allowRoll,
   doublesBadgeFlashId = 0,
   rollFocusToken = 0,
+  icon = 'crown',
+  diceColors,
+  styleEdit,
   onRoll,
 }: Props) {
+  const [styleOpen, setStyleOpen] = useState(false)
   const rowRef = useRef<HTMLDivElement>(null)
   // Roll-prompt look (faces / badges) vs clickability (arrow / button).
   const rollPrompt =
@@ -249,7 +277,22 @@ export default function PlayerDice({
   }
 
   return (
-    <div className={slotClass}>
+    <div
+      className={slotClass}
+      style={
+        diceColors
+          ? ({
+              // --dice-* = player's base; state faces (empty/spent/dimmed) tint from it.
+              '--dice-from': diceColors.from,
+              '--dice-to': diceColors.to,
+              '--dice-pip': diceColors.pip,
+              '--die-face-from': diceColors.from,
+              '--die-face-to': diceColors.to,
+              '--die-pip': diceColors.pip,
+            } as CSSProperties)
+          : undefined
+      }
+    >
       <div
         ref={rowRef}
         className={rowClass}
@@ -350,15 +393,61 @@ export default function PlayerDice({
         </div>
 
         <div className="player-dice-identity">
-          <span
-            className={`player-avatar player-avatar--${color}`}
-            aria-hidden
-          />
+          {styleEdit ? (
+            <button
+              type="button"
+              className={`player-avatar player-avatar--${color} player-avatar--editable`}
+              aria-label={`Player ${playerNumber}: change color, icon and dice`}
+              aria-expanded={styleOpen}
+              // Inside the roll row: never let this click/key roll the dice.
+              onClick={(e) => {
+                e.stopPropagation()
+                setStyleOpen((open) => !open)
+              }}
+              onKeyDown={(e) => e.stopPropagation()}
+            >
+              {icon !== 'none' ? (
+                <svg className="player-avatar-icon" viewBox="-1 -1 2 2" aria-hidden>
+                  <PieceIconShape icon={icon} r={1.35} />
+                </svg>
+              ) : null}
+              <span className="player-avatar-edit" aria-hidden>
+                <svg viewBox="0 0 24 24">
+                  <path
+                    fill="currentColor"
+                    d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25Zm17.71-10.21a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83Z"
+                  />
+                </svg>
+              </span>
+            </button>
+          ) : (
+            <span
+              className={`player-avatar player-avatar--${color}`}
+              aria-hidden
+            >
+              {icon !== 'none' ? (
+                <svg className="player-avatar-icon" viewBox="-1 -1 2 2">
+                  <PieceIconShape icon={icon} r={1.35} />
+                </svg>
+              ) : null}
+            </span>
+          )}
           <p className="player-dice-name">
             <span className="player-dice-name-label">Player {playerNumber}</span>
           </p>
         </div>
       </div>
+      {styleEdit && styleOpen ? (
+        <PlayerStylePanel
+          playerNumber={playerNumber}
+          style={styleEdit.style}
+          themeColor={styleEdit.themeColor}
+          colorName={styleEdit.colorName}
+          otherColors={styleEdit.otherColors}
+          onChange={styleEdit.onChange}
+          onClose={() => setStyleOpen(false)}
+        />
+      ) : null}
     </div>
   )
 }

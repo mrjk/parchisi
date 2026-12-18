@@ -7,6 +7,7 @@ import {
 } from '../game/boardSettings'
 import { HOME_COLOR_COMBO_COUNT } from '../game/homeSeats'
 import { TRACK_LENGTH } from '../game/constants'
+import { THEMES, THEME_IDS, type ThemeId } from '../game/themes'
 import DialogWindow from './DialogWindow'
 
 type Props = {
@@ -37,6 +38,31 @@ export default function SettingsBox({ settings, onChange, onClose }: Props) {
     >
       <div className="settings-body">
         <fieldset className="settings-box">
+          <div className="settings-item">
+            <label className="settings-row">
+              <span className="settings-label">Theme</span>
+              <select
+                value={settings.theme}
+                onChange={(e) =>
+                  onChange({
+                    ...settings,
+                    theme: e.target.value as ThemeId,
+                  })
+                }
+              >
+                {THEME_IDS.map((id) => (
+                  <option key={id} value={id}>
+                    {THEMES[id].label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="settings-hint">
+              Board, pieces and table colors. High contrast uses
+              colorblind-friendly hues.
+            </p>
+          </div>
+
           <div className="settings-item">
             <label className="settings-row">
               <span className="settings-label">Case number orientation</span>

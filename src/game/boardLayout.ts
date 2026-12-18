@@ -204,18 +204,18 @@ export function darkenHex(hex: string, amount = 0.2): string {
 }
 
 /** Outer nest yard fill (saturated player color). */
-export function nestBackground(color: PlayerColor): string {
-  return NEST_COLOR[color]
+export function nestBackground(hex: string): string {
+  return hex
 }
 
 /** Inner rounded pad inside the nest (slightly darkened). */
-export function nestPadBackground(color: PlayerColor): string {
-  return darkenHex(NEST_COLOR[color], 0.16)
+export function nestPadBackground(hex: string): string {
+  return darkenHex(hex, 0.16)
 }
 
 /** Circle under each nest starting slot (much darker). */
-export function nestSlotBackground(color: PlayerColor): string {
-  return darkenHex(NEST_COLOR[color], 0.48)
+export function nestSlotBackground(hex: string): string {
+  return darkenHex(hex, 0.48)
 }
 
 /** Visual span of the center goal band for a given middle-shrink setting. */

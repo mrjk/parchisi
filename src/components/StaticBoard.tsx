@@ -1,9 +1,8 @@
 import { memo } from 'react'
-import { COLORS, type PlayerColor } from '../game/constants'
+import type { PlayerColor } from '../game/constants'
 import {
   GRID,
   HOME_SEATS,
-  NEST_COLOR,
   NEST_ORIGINS,
   SAFE_SQUARES,
   START_SQUARES,
@@ -31,6 +30,7 @@ import {
   PIECE_R,
   towardBoardCenter,
 } from '../game/pieceLayout'
+import { useBoardPalette } from './themeContext'
 
 const STROKE = 0.006
 const NEST_PAD_INSET = VISUAL_THIRD * 0.11
@@ -78,6 +78,8 @@ const SAFE_CELL_KEYS = new Set(
 )
 
 function NestYard({ seat, color }: { seat: HomeSeat; color: PlayerColor }) {
+  const palette = useBoardPalette()
+  const hex = palette[color]
   const { x, y } = NEST_ORIGINS[seat]
   const pad = VISUAL_THIRD - NEST_PAD_INSET * 2
 
@@ -88,8 +90,8 @@ function NestYard({ seat, color }: { seat: HomeSeat; color: PlayerColor }) {
         y={0}
         width={VISUAL_THIRD}
         height={VISUAL_THIRD}
-        fill={nestBackground(color)}
-        stroke={COLORS.ink}
+        fill={nestBackground(hex)}
+        stroke={palette.ink}
         strokeWidth={STROKE}
       />
       <rect
@@ -99,7 +101,7 @@ function NestYard({ seat, color }: { seat: HomeSeat; color: PlayerColor }) {
         height={pad}
         rx={NEST_PAD_RX}
         ry={NEST_PAD_RX}
-        fill={nestPadBackground(color)}
+        fill={nestPadBackground(hex)}
       />
       {NEST_SLOT_LOCAL.map((slot, i) => (
         <circle
@@ -107,7 +109,7 @@ function NestYard({ seat, color }: { seat: HomeSeat; color: PlayerColor }) {
           cx={slot.x}
           cy={slot.y}
           r={NEST_SLOT_R}
-          fill={nestSlotBackground(color)}
+          fill={nestSlotBackground(hex)}
         />
       ))}
     </g>
@@ -128,6 +130,7 @@ function StaticBoard({
   homeColorCombo,
   middleShrink,
 }: Props) {
+  const palette = useBoardPalette()
   const seatColors = seatColorsForCombo(homeColorCombo)
 
   const startByCell = new Map<string, PlayerColor>()
@@ -139,7 +142,7 @@ function StaticBoard({
 
   const homeFill = new Map<string, string>()
   for (const seat of HOME_SEATS) {
-    const fill = NEST_COLOR[seatColors[seat]]
+    const fill = palette[seatColors[seat]]
     for (const cell of homeStretch(seat)) {
       homeFill.set(cellKey(cell.col, cell.row), fill)
     }
@@ -158,7 +161,7 @@ function StaticBoard({
         y={0}
         width={VISUAL_SIZE}
         height={VISUAL_SIZE}
-        fill={COLORS.board}
+        fill={palette.board}
       />
 
       {HOME_SEATS.map((seat) => (
@@ -171,16 +174,16 @@ function StaticBoard({
         if (!points) return null
         const startColor = startByCell.get(key)
         const fill = startColor
-          ? NEST_COLOR[startColor]
+          ? palette[startColor]
           : SAFE_CELL_KEYS.has(key)
-            ? COLORS.safe
-            : (homeFill.get(key) ?? COLORS.board)
+            ? palette.safe
+            : (homeFill.get(key) ?? palette.board)
         return (
           <polygon
             key={key}
             points={points}
             fill={fill}
-            stroke={COLORS.ink}
+            stroke={palette.ink}
             strokeWidth={STROKE}
           />
         )
@@ -196,8 +199,8 @@ function StaticBoard({
               <polygon
                 key={`home-${seat}-${c.col}-${c.row}`}
                 points={points}
-                fill={NEST_COLOR[seatColors[seat]]}
-                stroke={COLORS.ink}
+                fill={palette[seatColors[seat]]}
+                stroke={palette.ink}
                 strokeWidth={STROKE}
               />
             )
@@ -208,8 +211,8 @@ function StaticBoard({
         <polygon
           key={`goal-${seat}`}
           points={goalTrianglePoints(seat, middleShrink)}
-          fill={NEST_COLOR[seatColors[seat]]}
-          stroke={COLORS.ink}
+          fill={palette[seatColors[seat]]}
+          stroke={palette.ink}
           strokeWidth={STROKE}
         />
       ))}
@@ -224,8 +227,8 @@ function StaticBoard({
           <polygon
             key={`star-${n}`}
             points={starPoints(x, y, outer, inner)}
-            fill={COLORS.safeStar}
-            stroke={COLORS.ink}
+            fill={palette.safeStar}
+            stroke={palette.ink}
             strokeWidth={STROKE * 0.6}
           />
         )
@@ -253,7 +256,7 @@ function StaticBoard({
             key={`n-${physical}`}
             x={x}
             y={y}
-            fill={COLORS.caseNumber}
+            fill={palette.caseNumber}
             fontSize={Math.min(w, h) * 0.34}
             fontFamily="Arial, Helvetica, sans-serif"
             fontWeight={600}

@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { START_SQUARES } from './boardLayout'
 import { TRACK_LENGTH } from './constants'
 import {
+  diceValueDistribution,
+  diceLuckScore,
   emptyMatchStats,
+  LUCK_MIN_ROLLS,
+  matchMedals,
   FAIRNESS_CHI2_SKEW,
   FAIRNESS_MIN_ROLLS,
   fairnessSummary,
@@ -19,7 +23,9 @@ import {
   playerProgressScore,
   rankPlayersByProgress,
   recordCapture,
+  recordFinish,
   recordNestReturn,
+  recordProgress,
   recordRoll,
   trackProgressFromStart,
 } from './matchStats'
@@ -223,5 +229,132 @@ describe('match overview helpers', () => {
     expect(ranks[0]!.rank).toBe(1)
     expect(ranks[1]!.rank).toBe(1)
     expect(ranks[0]!.progress).toBe(100)
+  })
+})
+
+describe('diceValueDistribution', () => {
+  it('fair-dice playable probabilities (die or sum)', () => {
+    const rows = diceValueDistribution(emptyMatchStats(1).players[0]!, 'playable')
+    expect(rows.map((r) => r.value)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+    // 5: eleven rolls show a 5, plus 1+4, 4+1, 2+3, 3+2 → 15/36
+    expect(rows.map((r) => r.ways)).toEqual([11, 12, 13, 14, 15, 16, 6, 5, 4, 3, 2, 1])
+    expect(rows.every((r) => r.observed === 0)).toBe(true)
+  })
+
+  it('fair-dice sum curve is the 2..12 triangle', () => {
+    const rows = diceValueDistribution(emptyMatchStats(1).players[0]!, 'sum')
+    expect(rows.map((r) => r.ways)).toEqual([1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1])
+    expect(rows.reduce((s, r) => s + r.expected, 0)).toBeCloseTo(1)
+  })
+
+  it('counts each playable value once per roll', () => {
+    let stats = emptyMatchStats(1)
+    stats = recordRoll(stats, 0, [1, 4]) // 1, 4, 5
+    stats = recordRoll(stats, 0, [5, 5]) // 5, 10
+    stats = recordRoll(stats, 0, [2, 2]) // 2, 4
+    const rows = diceValueDistribution(stats.players[0]!, 'playable')
+    const byValue = (v: number) => rows.find((r) => r.value === v)!
+    expect(byValue(5).count).toBe(2)
+    expect(byValue(4).count).toBe(2)
+    expect(byValue(10).count).toBe(1)
+    expect(byValue(5).observed).toBeCloseTo(2 / 3)
+    const sums = diceValueDistribution(stats.players[0]!, 'sum')
+    expect(sums.find((r) => r.value === 5)!.count).toBe(1)
+  })
+
+  it('fills pairCounts for legacy sessions', () => {
+    const parsed = parseMatchStats(
+      {
+        players: [
+          { eaten: 0, nestReturns: 0, faceCounts: [0, 0, 0, 0, 2, 0], rolls: 1, doubles: 1 },
+        ],
+      },
+      1,
+    )
+    expect(parsed!.players[0]!.pairCounts).toHaveLength(36)
+    expect(diceValueDistribution(parsed!.players[0]!, 'playable')[4]!.observed).toBe(0)
+  })
+})
+
+describe('match timeline', () => {
+  const seats = ['se', 'nw'] as const
+  const nest = { kind: 'nest' as const }
+  const allNest = [nest, nest, nest, nest]
+
+  it('samples progress only when it changes and tags events with the next sample', () => {
+    let stats = emptyMatchStats(2)
+    stats = recordProgress(stats, [...seats], [allNest, allNest])
+    stats = recordProgress(stats, [...seats], [allNest, allNest])
+    expect(stats.timeline).toHaveLength(1)
+
+    stats = recordRoll(stats, 0, [5, 3])
+    const moved = [
+      [{ kind: 'track' as const, index: (START_SQUARES.se - 1 + 10) % TRACK_LENGTH }, nest, nest, nest],
+      allNest,
+    ]
+    stats = recordProgress(stats, [...seats], moved)
+    expect(stats.timeline).toHaveLength(2)
+    expect(stats.timeline[1]!.rolls).toBe(1)
+    expect(stats.timeline[1]!.progress[0]).toBeGreaterThan(0)
+
+    stats = recordCapture(stats, 1, 0)
+    stats = recordNestReturn(stats, 1)
+    stats = recordFinish(stats, 1)
+    expect(stats.events.map((e) => [e.kind, e.player, e.by, e.sample])).toEqual([
+      ['capture', 0, 1, 2],
+      ['nestReturn', 1, undefined, 2],
+      ['finish', 1, undefined, 2],
+    ])
+  })
+
+  it('round-trips timeline and drops malformed history without rejecting', () => {
+    let stats = emptyMatchStats(2)
+    stats = recordProgress(stats, [...seats], [allNest, allNest])
+    stats = recordCapture(stats, 0, 1)
+    expect(parseMatchStats(stats, 2)).toEqual(stats)
+    const broken = { ...stats, timeline: [{ rolls: 0, progress: [1] }], events: [{ kind: 'boom' }] }
+    const parsed = parseMatchStats(broken, 2)!
+    expect(parsed.timeline).toEqual([])
+    expect(parsed.events).toEqual([])
+  })
+})
+
+describe('matchMedals', () => {
+  it('awards top eater / most eaten (ties share) and skips zero counts', () => {
+    let stats = emptyMatchStats(3)
+    expect(matchMedals(stats)).toEqual([])
+    stats = recordCapture(stats, 0, 1)
+    stats = recordCapture(stats, 0, 2)
+    stats = recordCapture(stats, 2, 1)
+    stats = recordCapture(stats, 1, 2)
+    const medals = matchMedals(stats)
+    expect(medals).toEqual([
+      { kind: 'topEater', players: [0], value: 2 },
+      { kind: 'mostEaten', players: [1, 2], value: 2 },
+    ])
+  })
+
+  it('unluckiest = lowest dice totals below average, needs enough rolls', () => {
+    let stats = emptyMatchStats(3)
+    for (let i = 0; i < LUCK_MIN_ROLLS; i++) {
+      stats = recordRoll(stats, 0, [6, 5])
+      stats = recordRoll(stats, 1, [1, 2])
+      stats = recordRoll(stats, 2, [3, 3])
+    }
+    const unlucky = matchMedals(stats).find((m) => m.kind === 'unluckiest')!
+    expect(unlucky.players).toEqual([1])
+    expect(unlucky.value).toBe(3)
+    expect(diceLuckScore(stats.players[0]!)).toBeGreaterThan(0)
+    expect(diceLuckScore(emptyMatchStats(1).players[0]!)).toBeNull()
+  })
+
+  it('breaks an unluckiest tie with 3-doubles returns', () => {
+    let stats = emptyMatchStats(2)
+    for (let i = 0; i < LUCK_MIN_ROLLS; i++) {
+      stats = recordRoll(stats, 0, [1, 2])
+      stats = recordRoll(stats, 1, [2, 1])
+    }
+    stats = recordNestReturn(stats, 1)
+    expect(matchMedals(stats).find((m) => m.kind === 'unluckiest')!.players).toEqual([1])
   })
 })

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { COLORS, type PlayerColor } from '../game/constants'
+import type { PlayerColor } from '../game/constants'
+import type { PieceIcon } from '../game/playerStyles'
 import {
-  NEST_COLOR,
   NEST_ORIGINS,
   VISUAL_SIZE,
   VISUAL_THIRD,
@@ -25,6 +25,8 @@ import { isBonusValue, pathCells } from '../game/rules'
 import type { GameState, LegalMove, PiecePos } from '../game/types'
 import { CaptureBurstHost, type CaptureBurstHandle } from './CaptureBurst'
 import StaticBoard from './StaticBoard'
+import PieceIconShape from './PieceIconShape'
+import { useBoardPalette } from './themeContext'
 import { pieceKey, usePieceMotion, type PieceVisual } from './usePieceMotion'
 
 function formatMoveValue(value: number): string {
@@ -36,19 +38,17 @@ function capitalizeColor(color: PlayerColor): string {
 }
 
 function pieceAriaLabel(
-  color: PlayerColor,
+  colorName: string,
   pieceIndex: number,
   dieLabel: readonly number[] | undefined,
 ): string {
-  const base = `${capitalizeColor(color)} piece ${pieceIndex + 1}`
+  const base = `${colorName} piece ${pieceIndex + 1}`
   if (!dieLabel || dieLabel.length === 0) return base
   return `${base}, ${dieLabel.map(formatMoveValue).join(', ')}`
 }
 
 const FRAME_PAD = 0.04
 const VIEW = VISUAL_SIZE + FRAME_PAD * 2
-/** Dark rim so pieces stay visible on matching nest/home colors. */
-const PIECE_RIM = COLORS.border
 const PIECE_STROKE_W = PIECE_R * 0.22
 /** Outer edge of the token (fill radius + half stroke). */
 const PIECE_OUTER_R = PIECE_R + PIECE_STROKE_W / 2
@@ -219,21 +219,11 @@ function clientToSvgPoint(
 }
 
 /** Simple 3-point crown path centered at origin, sized to piece radius. */
-function crownPath(r: number): string {
-  const s = r * 0.55
-  return [
-    `M ${-s} ${s * 0.35}`,
-    `L ${-s} ${-s * 0.15}`,
-    `L ${-s * 0.45} ${s * 0.2}`,
-    `L 0 ${-s * 0.7}`,
-    `L ${s * 0.45} ${s * 0.2}`,
-    `L ${s} ${-s * 0.15}`,
-    `L ${s} ${s * 0.35}`,
-    'Z',
-  ].join(' ')
-}
-
 type Props = {
+  /** Icon drawn on each player's pieces (default: crown). */
+  pieceIcons?: Partial<Record<PlayerColor, PieceIcon>>
+  /** Display name per color (follows custom player colors). */
+  colorNames?: Partial<Record<PlayerColor, string>>
   caseNumbers?: CaseNumberMode
   caseNumberShift?: number
   homeColorCombo?: number
@@ -273,6 +263,8 @@ type Props = {
 const PLAYABLE_FLASH_MS = 400
 
 export default function Board({
+  pieceIcons,
+  colorNames,
   caseNumbers = 'normal',
   caseNumberShift = 1,
   homeColorCombo = 1,
@@ -297,6 +289,7 @@ export default function Board({
   focusToken = 0,
   keyboardAssist = false,
 }: Props) {
+  const palette = useBoardPalette()
   const seatColors = seatColorsForCombo(homeColorCombo)
   const playable = playablePieceIndexes ?? new Set<number>()
   const dieValues = playableDieValues ?? new Map<number, readonly number[]>()
@@ -734,7 +727,7 @@ export default function Board({
         y={-FRAME_PAD}
         width={VIEW}
         height={VIEW}
-        fill={COLORS.border}
+        fill={palette.border}
       />
       <StaticBoard
         caseNumbers={caseNumbers}
@@ -798,7 +791,11 @@ export default function Board({
               aria-pressed={canPlay ? selected : undefined}
               aria-label={
                 canPlay
-                  ? pieceAriaLabel(color, pieceIndex, dieLabel)
+                  ? pieceAriaLabel(
+                      colorNames?.[color] ?? capitalizeColor(color),
+                      pieceIndex,
+                      dieLabel,
+                    )
                   : undefined
               }
               onKeyDown={
@@ -860,8 +857,9 @@ export default function Board({
               ) : null}
               <circle
                 r={PIECE_R}
-                fill={NEST_COLOR[color]}
-                stroke={PIECE_RIM}
+                fill={palette[color]}
+                /* Dark rim so pieces stay visible on matching nest/home colors. */
+                stroke={palette.border}
                 strokeWidth={PIECE_STROKE_W}
               />
               {dieLabel && dieLabel.length > 0 ? (
@@ -875,10 +873,10 @@ export default function Board({
                   {dieLabel.map(formatMoveValue).join(', ')}
                 </text>
               ) : (
-                <path
+                <PieceIconShape
                   className="piece-crown"
-                  d={crownPath(PIECE_R)}
-                  fill="#FFFFFF"
+                  icon={pieceIcons?.[color] ?? 'crown'}
+                  r={PIECE_R}
                 />
               )}
             </g>

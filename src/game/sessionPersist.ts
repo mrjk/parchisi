@@ -15,6 +15,8 @@ import {
 } from './matchStats'
 import { HOME_LENGTH, PIECES_PER_PLAYER } from './rules'
 import type { EndCondition, GameState, PiecePos, TurnPhase } from './types'
+import { DEFAULT_THEME_ID, isThemeId } from './themes'
+import { parsePlayerStyles } from './playerStyles'
 
 export const SESSION_STORAGE_KEY = 'parchisi.session.v1'
 export const SESSION_VERSION = 1 as const
@@ -94,6 +96,8 @@ function parseBoardSettings(value: unknown): BoardSettings | null {
     easyRoll,
     speedfast,
     easyEntropy,
+    theme,
+    playerStyles,
   } = value
   if (
     !(caseNumbers === 'normal' || caseNumbers === 'multi') ||
@@ -126,6 +130,9 @@ function parseBoardSettings(value: unknown): BoardSettings | null {
   if (easyRoll !== undefined && typeof easyRoll !== 'boolean') return null
   if (speedfast !== undefined && typeof speedfast !== 'boolean') return null
   if (easyEntropy !== undefined && typeof easyEntropy !== 'boolean') return null
+  // Unknown theme (e.g. removed later) falls back to default instead of
+  // discarding the whole session.
+  const themeId = isThemeId(theme) ? theme : DEFAULT_THEME_ID
   return {
     caseNumbers,
     caseNumberShift,
@@ -137,6 +144,8 @@ function parseBoardSettings(value: unknown): BoardSettings | null {
     easyRoll: easyRoll ?? true,
     speedfast: speedfast ?? false,
     easyEntropy: easyEntropy ?? false,
+    theme: themeId,
+    playerStyles: parsePlayerStyles(playerStyles),
   }
 }
 

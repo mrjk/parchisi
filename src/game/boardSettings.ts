@@ -1,5 +1,7 @@
 import { TRACK_LENGTH } from './constants'
 import { HOME_COLOR_COMBO_COUNT } from './homeSeats'
+import { DEFAULT_THEME_ID, type ThemeId } from './themes'
+import { DEFAULT_PLAYER_STYLES, type PlayerStyles } from './playerStyles'
 
 export type CaseNumberMode = 'normal' | 'multi'
 
@@ -57,6 +59,10 @@ export type BoardSettings = {
    * on the next roll. House-rule RNG bias; default off.
    */
   easyEntropy: boolean
+  /** Color theme (app chrome + board palette). */
+  theme: ThemeId
+  /** Per-player cosmetics (piece color / icon / dice), keyed by color. */
+  playerStyles: PlayerStyles
 }
 
 export const DEFAULT_BOARD_SETTINGS: BoardSettings = {
@@ -70,6 +76,8 @@ export const DEFAULT_BOARD_SETTINGS: BoardSettings = {
   easyRoll: true,
   speedfast: false,
   easyEntropy: false,
+  theme: DEFAULT_THEME_ID,
+  playerStyles: DEFAULT_PLAYER_STYLES,
 }
 
 /** Display label for a physical track cell given the UI shift setting. */

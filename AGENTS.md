@@ -36,11 +36,14 @@ Dev setup: [`docs/setup.md`](docs/setup.md). Deploy (Pages + Docker): [`docs/dep
 | Grid / colors / track length | `src/game/constants.ts` | Theme colors, `TRACK_LENGTH`, grid geometry constants |
 | Types | `src/game/types.ts` | `GameState`, `PiecePos`, phases |
 | Dice RNG | `src/game/dice.ts` | Two d6 + doubles helper |
+| Dev auto-finish | `src/game/autoPlay.ts` | Pure engine steps (greedy moves, stats recorded); debug mode shows **Watch auto-play** (accelerated, no sounds/effects) and **Auto-finish** (instant) |
 | Board SVG/UI | `src/components/Board.tsx` | Render track/homes/pieces; clickable pieces |
 | Dice UI / streak & bonus badges | `src/components/PlayerDice.tsx` | Roll, die display, bonus faces |
 | Setup / win | `src/components/SetupScreen.tsx`, `WinScreen.tsx` | Player count; winner overlay |
 | Player-facing rules copy | `public/rules.json` | Classic (and spanish docs); must match engine for classic |
-| Styles | `src/index.css` | Global theme / layout |
+| Color themes | `src/game/themes.ts` | Theme palettes (chrome CSS vars + board/piece colors); `BoardPaletteContext` in `src/components/themeContext.ts` |
+| Per-player looks | `src/game/playerStyles.ts`, `src/components/PlayerStylePanel.tsx`, `PieceIconShape.tsx` | Color override, piece icon, dice style per player (cosmetic only, persisted in settings); edited in game via each avatar → non-modal panel, others keep playing |
+| Styles | `src/index.css` | Global theme / layout (`--player-*`, `--bg-deep/panel/shade` vars set at runtime) |
 | GitHub Pages site (latest tag at root + preview branches) | `script/build-pages`, `.github/workflows/deploy-pages.yml` | Preview list in `mise.toml` `PAGES_BRANCHES` (overridable by the `PAGES_BRANCHES` Actions variable) |
 
 Keep game logic in `src/game/*`. Components should stay presentational + event handlers.
